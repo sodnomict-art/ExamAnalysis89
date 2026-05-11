@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Анги сорилг-2026 - Үр дүнгийн шинжилгээ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Хүснэгтийн оролтын талбаруудын загвар */
+        input[type="number"], input[type="text"] {
+            width: 100%;
+            height: 100%;
+            min-width: 60px;
+            padding: 8px 4px;
+            text-align: center;
+            border: 1px solid transparent;
+            background-color: transparent;
+            outline: none;
+        }
+        input[type="number"]:focus, input[type="text"]:focus {
+            border-bottom: 2px solid #3b82f6;
+            background-color: #eff6ff;
+        }
+        /* Дугаар оруулах үед гарч ирдэг сумыг арилгах */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto space-y-6">
+        
+        <!-- Гарчиг -->
+        <header class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl md:text-3xl font-bold text-gray-900">Анги сорилг-2026</h1>
+                <p class="text-gray-500 mt-1">Хичээлүүдийн гүйцэтгэлийн мэдээлэл оруулах болон график шинжилгээ</p>
+            </div>
+            <button onclick="clearData()" class="bg-red-50 text-red-600 px-4 py-2 rounded-lg hover:bg-red-100 transition duration-200 text-sm font-medium">
+                Мэдээллийг цэвэрлэх
+            </button>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- Хүснэгтийн хэсэг -->
+            <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left border-collapse" id="dataTable">
+                        <thead class="text-xs text-gray-700 uppercase bg-blue-50 border-b-2 border-blue-200">
+                            <tr>
+                                <th rowspan="2" class="px-4 py-3 border-r border-blue-200 align-middle">Судлагдахуун</th>
+                                <th rowspan="2" class="px-2 py-3 border-r border-blue-200 align-middle text-center">Анги</th>
+                                <th rowspan="2" class="px-2 py-3 border-r border-blue-200 align-middle text-center w-24">Нийт сурагч</th>
+                                <th colspan="5" class="px-4 py-2 border-b border-blue-200 text-center">Сурагчдын тоо (Гүйцэтгэлийн хувиар)</th>
+                            </tr>
+                            <tr>
+                                <th class="px-2 py-2 border-r border-blue-200 text-center text-red-600">0-20%</th>
+                                <th class="px-2 py-2 border-r border-blue-200 text-center text-orange-500">20-30%</th>
+                                <th class="px-2 py-2 border-r border-blue-200 text-center text-yellow-600">30-40%</th>
+                                <th class="px-2 py-2 border-r border-blue-200 text-center text-blue-600">50-65%</th>
+                                <th class="px-2 py-2 text-center text-green-600">65%-с дээш</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody">
+                            <!-- Мөрүүд JavaScript-ээр үүснэ -->
+                        </tbody>
+                    </table>
+                </div>
+                <div class="p-4 bg-gray-50 border-t border-gray-100 text-xs text-gray-500 flex justify-between items-center">
+                    <span>* Нүдэн дээр дарж тоон мэдээллээ оруулна уу.</span>
+                    <span id="validationWarning" class="text-red-500 hidden font-medium">Анхаар: Зарим хичээлийн нийт сурагчийн тоо зөрүүтэй байна!</span>
+                </div>
+            </div>
+
+            <!-- Шинжилгээний дүгнэлт хэсэг -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex flex-col">
+                <h2 class="text-lg font-bold text-gray-800 mb-4 border-b pb-2">Автомат Дүн Шинжилгээ</h2>
+                
+                <div class="flex-grow space-y-4" id="analysisContent">
+                    <div class="p-4 bg-blue-50 rounded-lg">
+                        <p class="text-sm text-blue-800">Мэдээлэл оруулахыг хүлээж байна...</p>
+                    </div>
+                </div>
+
+                <div class="mt-6">
+                    <canvas id="pieChart" width="100" height="100"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Графикийн хэсэг -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <h2 class="text-lg font-bold text-gray-800 mb-4">Хичээл тус бүрийн гүйцэтгэлийн харьцуулалт (Баганан график)</h2>
+            <div class="relative h-[400px] w-full">
+                <canvas id="barChart"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Анхны өгөгдлийн бүтэц (Хүснэгтийн мөрүүд)
+        const subjects = [
+            "Физик",
+            "Математик",
+            "Хими",
+            "Биологи",
+            "Мэдээлэл зүй",
+            "Дизайн технологи"
+        ];
+
+        // Chart.js объектуудыг хадгалах хувьсагчид
+        let barChartInstance = null;
+        let pieChartInstance = null;
+
+        // Хүснэгт үүсгэх
+        function initTable() {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            subjects.forEach((subject, index) => {
+                const tr = document.createElement('tr');
+                tr.className = "border-b border-gray-100 hover:bg-gray-50 transition-colors";
+                
+                tr.innerHTML = `
+                    <td class="px-4 py-2 font-medium text-gray-900 border-r border-gray-100">${subject}</td>
+                    <td class="border-r border-gray-100 p-0"><input type="text" data-row="${index}" data-col="class_name" placeholder="Жишээ: 10А" class="class-input"></td>
+                    <td class="border-r border-gray-100 p-0"><input type="number" data-row="${index}" data-col="total" min="0" placeholder="0" class="data-input total-input font-bold text-blue-900 bg-blue-50/30"></td>
+                    <td class="border-r border-gray-100 p-0"><input type="number" data-row="${index}" data-col="range_1" min="0" placeholder="0" class="data-input part-input"></td>
+                    <td class="border-r border-gray-100 p-0"><input type="number" data-row="${index}" data-col="range_2" min="0" placeholder="0" class="data-input part-input"></td>
+                    <td class="border-r border-gray-100 p-0"><input type="number" data-row="${index}" data-col="range_3" min="0" placeholder="0" class="data-input part-input"></td>
+                    <td class="border-r border-gray-100 p-0"><input type="number" data-row="${index}" data-col="range_4" min="0" placeholder="0" class="data-input part-input"></td>
+                    <td class="p-0"><input type="number" data-row="${index}" data-col="range_5" min="0" placeholder="0" class="data-input part-input"></td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Бүх input дээр event listener нэмэх
+            document.querySelectorAll('.data-input').forEach(input => {
+                input.addEventListener('input', updateDashboard);
+            });
+        }
+
+        // Өгөгдлийг цуглуулах
+        function gatherData() {
+            const data = [];
+            let hasWarning = false;
+
+            subjects.forEach((subject, index) => {
+                const getVal = (col) => parseInt(document.querySelector(`input[data-row="${index}"][data-col="${col}"]`).value) || 0;
+                
+                const total = getVal('total');
+                const parts = [
+                    getVal('range_1'), // 0-20%
+                    getVal('range_2'), // 20-30%
+                    getVal('range_3'), // 30-40%
+                    getVal('range_4'), // 50-65%
+                    getVal('range_5')  // 65+ %
+                ];
+                
+                const partsSum = parts.reduce((a, b) => a + b, 0);
+                
+                // Нийт сурагчийн тоо задаргааны нийлбэртэй тэнцэхгүй байвал анхааруулах
+                if (total > 0 && partsSum > 0 && total !== partsSum) {
+                    hasWarning = true;
+                    document.querySelector(`input[data-row="${index}"][data-col="total"]`).classList.add('text-red-600', 'bg-red-50');
+                } else {
+                    document.querySelector(`input[data-row="${index}"][data-col="total"]`).classList.remove('text-red-600', 'bg-red-50');
+                }
+
+                data.push({
+                    subject: subject,
+                    total: total,
+                    parts: parts,
+                    partsSum: partsSum
+                });
+            });
+
+            document.getElementById('validationWarning').style.display = hasWarning ? 'block' : 'none';
+            return data;
+        }
+
+        // Графикуудыг зурах/шинэчлэх
+        function updateCharts(data) {
+            const labels = data.map(d => d.subject);
+            
+            // Баганан график (Stacked Bar Chart)
+            const barCtx = document.getElementById('barChart').getContext('2d');
+            const datasets = [
+                { label: '0-20%', data: data.map(d => d.parts[0]), backgroundColor: 'rgba(239, 68, 68, 0.8)' },    // Red
+                { label: '20-30%', data: data.map(d => d.parts[1]), backgroundColor: 'rgba(249, 115, 22, 0.8)' },  // Orange
+                { label: '30-40%', data: data.map(d => d.parts[2]), backgroundColor: 'rgba(202, 138, 4, 0.8)' },   // Yellow
+                { label: '50-65%', data: data.map(d => d.parts[3]), backgroundColor: 'rgba(59, 130, 246, 0.8)' },  // Blue
+                { label: '65%-с дээш', data: data.map(d => d.parts[4]), backgroundColor: 'rgba(34, 197, 94, 0.8)' } // Green
+            ];
+
+            if (barChartInstance) {
+                barChartInstance.data.labels = labels;
+                barChartInstance.data.datasets = datasets;
+                barChartInstance.update();
+            } else {
+                barChartInstance = new Chart(barCtx, {
+                    type: 'bar',
+                    data: { labels: labels, datasets: datasets },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: { stacked: true },
+                            y: { stacked: true, beginAtZero: true }
+                        },
+                        plugins: {
+                            legend: { position: 'top' },
+                            tooltip: { mode: 'index', intersect: false }
+                        }
+                    }
+                });
+            }
+
+            // Дугуй график (Нийт дүнгийн тархалт)
+            const pieCtx = document.getElementById('pieChart').getContext('2d');
+            const totalParts = [0, 0, 0, 0, 0];
+            data.forEach(d => {
+                d.parts.forEach((val, i) => totalParts[i] += val);
+            });
+
+            const totalSum = totalParts.reduce((a, b) => a + b, 0);
+
+            if (pieChartInstance) {
+                pieChartInstance.data.datasets[0].data = totalParts;
+                pieChartInstance.update();
+            } else {
+                pieChartInstance = new Chart(pieCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['0-20%', '20-30%', '30-40%', '50-65%', '65%-с дээш'],
+                        datasets: [{
+                            data: totalParts,
+                            backgroundColor: [
+                                'rgba(239, 68, 68, 0.8)',
+                                'rgba(249, 115, 22, 0.8)',
+                                'rgba(202, 138, 4, 0.8)',
+                                'rgba(59, 130, 246, 0.8)',
+                                'rgba(34, 197, 94, 0.8)'
+                            ],
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: { display: false },
+                            title: { display: true, text: 'Нийт гүйцэтгэлийн тархалт' }
+                        }
+                    }
+                });
+            }
+        }
+
+        // Дүн шинжилгээний текст үүсгэх
+        function updateAnalysis(data) {
+            const analysisDiv = document.getElementById('analysisContent');
+            
+            // Нийт шалгалт өгсөн хүүхдийн тоо
+            const grandTotal = data.reduce((sum, d) => sum + d.partsSum, 0);
+
+            if (grandTotal === 0) {
+                analysisDiv.innerHTML = `
+                    <div class="p-4 bg-gray-50 rounded-lg text-center text-gray-500">
+                        <svg class="w-8 h-8 mx-auto mb-2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                        Мэдээлэл оруулж эхэлмэгц энд дүн шинжилгээ гарч ирнэ.
+                    </div>`;
+                return;
+            }
+
+            // Хамгийн сайн гүйцэтгэлтэй хичээл (65%-с дээш авсан хүүхэд хамгийн их)
+            let bestSubject = data.reduce((max, obj) => (obj.parts[4] > max.parts[4]) ? obj : max, data[0]);
+            
+            // Хамгийн муу гүйцэтгэлтэй хичээл (0-20% авсан хүүхэд хамгийн их)
+            let needsImprovement = data.reduce((max, obj) => (obj.parts[0] > max.parts[0]) ? obj : max, data[0]);
+
+            let html = `
+                <div class="space-y-3">
+                    <div class="flex items-start gap-3 p-3 bg-blue-50 rounded-lg border border-blue-100">
+                        <div class="text-blue-500 mt-0.5">📊</div>
+                        <div>
+                            <p class="text-xs text-gray-500 uppercase font-bold tracking-wider">Нийт хамрагдалт</p>
+                            <p class="font-medium text-gray-900">Нийт <span class="text-blue-600 font-bold text-lg">${grandTotal}</span> сурагчийн дүн бүртгэгдсэн байна.</p>
+                        </div>
+                    </div>
+            `;
+
+            if (bestSubject.parts[4] > 0) {
+                html += `
+                    <div class="flex items-start gap-3 p-3 bg-green-50 rounded-lg border border-green-100">
+                        <div class="text-green-500 mt-0.5">🏆</div>
+                        <div>
+                            <p class="text-xs text-gray-500 uppercase font-bold tracking-wider">Сайн үзүүлэлт</p>
+                            <p class="font-medium text-gray-900"><span class="font-bold text-green-700">${bestSubject.subject}</span> хичээл дээр хамгийн олон буюу <span class="font-bold">${bestSubject.parts[4]}</span> сурагч 65%-с дээш гүйцэтгэлтэй байна.</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (needsImprovement.parts[0] > 0) {
+                html += `
+                    <div class="flex items-start gap-3 p-3 bg-red-50 rounded-lg border border-red-100">
+                        <div class="text-red-500 mt-0.5">⚠️</div>
+                        <div>
+                            <p class="text-xs text-gray-500 uppercase font-bold tracking-wider">Анхаарах шаардлагатай</p>
+                            <p class="font-medium text-gray-900"><span class="font-bold text-red-700">${needsImprovement.subject}</span> хичээл дээр <span class="font-bold">${needsImprovement.parts[0]}</span> сурагч 0-20% гүйцэтгэлтэй (хангалтгүй) байна.</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+            html += `</div>`;
+            analysisDiv.innerHTML = html;
+        }
+
+        // Үндсэн шинэчлэх функц
+        function updateDashboard() {
+            const data = gatherData();
+            updateCharts(data);
+            updateAnalysis(data);
+            saveToLocalStorage(); // Оруулсан мэдээллийг хадгалах
+        }
+
+        // Мэдээллийг хөтөч дээр хадгалах
+        function saveToLocalStorage() {
+            const inputs = {};
+            document.querySelectorAll('.data-input, .class-input').forEach(input => {
+                const key = `${input.dataset.row}-${input.dataset.col}`;
+                inputs[key] = input.value;
+            });
+            localStorage.setItem('classTestData2026', JSON.stringify(inputs));
+        }
+
+        // Хадгалсан мэдээллийг сэргээх
+        function loadFromLocalStorage() {
+            const saved = localStorage.getItem('classTestData2026');
+            if (saved) {
+                const inputs = JSON.parse(saved);
+                document.querySelectorAll('.data-input, .class-input').forEach(input => {
+                    const key = `${input.dataset.row}-${input.dataset.col}`;
+                    if (inputs[key] !== undefined) {
+                        input.value = inputs[key];
+                    }
+                });
+            }
+        }
+
+        // Бүх датаг устгах
+        function clearData() {
+            if(confirm("Бүх оруулсан мэдээллийг устгах уу?")) {
+                document.querySelectorAll('input').forEach(input => input.value = '');
+                localStorage.removeItem('classTestData2026'); // Хадгалсан санах ойг цэвэрлэх
+                updateDashboard();
+            }
+        }
+
+        // Програм эхлэхэд хүснэгтээ үүсгэж хоосон графикуудыг бэлтгэх
+        window.onload = () => {
+            initTable();
+            loadFromLocalStorage(); // Өмнө нь оруулж байсан бол сэргээх
+            updateDashboard(); // Анхны төлөвөөр зурах
+        };
+
+    </script>
+</body>
+</html>
